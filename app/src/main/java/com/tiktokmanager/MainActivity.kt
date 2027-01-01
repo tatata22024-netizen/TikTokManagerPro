@@ -1,3 +1,4 @@
+
 package com.tiktokmanager
 
 import android.app.Activity
@@ -5,6 +6,7 @@ import android.os.Bundle
 import android.view.ViewGroup
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.webkit.WebResourceRequest
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -28,7 +30,12 @@ class MainActivity : Activity() {
     }
 
     private fun showAccounts() {
-        currentWebView?.destroy()
+
+        currentWebView?.let {
+            (it.parent as? ViewGroup)?.removeView(it)
+            it.destroy()
+        }
+
         currentWebView = null
 
         root = LinearLayout(this).apply {
@@ -46,6 +53,7 @@ class MainActivity : Activity() {
 
         val addButton = Button(this).apply {
             text = "+ إضافة حساب جديد"
+
             setOnClickListener {
                 if (accountCount >= 100) {
                     Toast.makeText(
@@ -55,9 +63,11 @@ class MainActivity : Activity() {
                     ).show()
                 } else {
                     accountCount++
+
                     getPreferences(0).edit()
                         .putInt("account_count", accountCount)
                         .apply()
+
                     showAccounts()
                 }
             }
@@ -66,10 +76,12 @@ class MainActivity : Activity() {
         root.addView(addButton)
 
         for (i in 1..accountCount) {
+
             val accountId = i
 
             val button = Button(this).apply {
                 text = "فتح حساب TikTok $accountId"
+
                 setOnClickListener {
                     openAccount(accountId)
                 }
@@ -82,29 +94,67 @@ class MainActivity : Activity() {
     }
 
     private fun openAccount(id: Int) {
+
         try {
+
             currentWebView?.let {
-                root.removeView(it)
+                (it.parent as? ViewGroup)?.removeView(it)
                 it.destroy()
             }
 
             val profileName = "tiktok_account_$id"
 
-            val profile = ProfileStore.getInstance()
+            ProfileStore.getInstance()
                 .getOrCreateProfile(profileName)
 
             val webView = WebView(this)
 
-            WebViewCompat.setProfile(webView, profileName)
+            WebViewCompat.setProfile(
+                webView,
+                profileName
+            )
 
-            webView.settings.javaScriptEnabled = true
-            webView.settings.domStorageEnabled = true
-            webView.settings.loadsImagesAutomatically = true
+            webView.settings.apply {
+                javaScriptEnabled = true
+                domStorageEnabled = true
+                loadsImagesAutomatically = true
+                javaScriptCanOpenWindowsAutomatically = true
+            }
 
-            webView.webViewClient = WebViewClient()
+            webView.webViewClient = object : WebViewClient() {
+
+                override fun shouldOverrideUrlLoading(
+                    view: WebView,
+                    request: WebResourceRequest
+                ): Boolean {
+
+                    val url = request.url
+
+                    return when (url.scheme?.lowercase()) {
+                        "http", "https" -> false
+                        else -> true
+                    }
+                }
+
+                @Suppress("DEPRECATION")
+                override fun shouldOverrideUrlLoading(
+                    view: WebView,
+                    url: String
+                ): Boolean {
+
+                    val scheme = android.net.Uri
+                        .parse(url).scheme?.lowercase()
+
+                    return when (scheme) {
+                        "http", "https" -> false
+                        else -> true
+                    }
+                }
+            }
 
             val backButton = Button(this).apply {
                 text = "العودة إلى الحسابات"
+
                 setOnClickListener {
                     showAccounts()
                 }
@@ -123,9 +173,11 @@ class MainActivity : Activity() {
             )
 
             currentWebView = webView
+
             webView.loadUrl("https://www.tiktok.com/")
 
         } catch (e: Exception) {
+
             Toast.makeText(
                 this,
                 "حدث خطأ: ${e.message}",
@@ -135,6 +187,7 @@ class MainActivity : Activity() {
     }
 
     override fun onBackPressed() {
+
         val webView = currentWebView
 
         if (webView != null && webView.canGoBack()) {
@@ -142,5 +195,11 @@ class MainActivity : Activity() {
         } else {
             showAccounts()
         }
+    }
+
+    override fun onDestroy() {
+        currentWebView?.destroy()
+        currentWebView = null
+        super.onDestroy()
     }
 }

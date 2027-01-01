@@ -5,134 +5,188 @@ import android.app.Activity
 import android.os.Bundle
 import android.content.Intent
 import android.net.Uri
-import android.view.ViewGroup
-import android.widget.Button
-import android.widget.LinearLayout
-import android.widget.TextView
-import android.widget.Toast
+import android.provider.Settings
+import android.view.Gravity
+import android.widget.*
+import org.json.JSONArray
 
 class MainActivity : Activity() {
 
     private lateinit var root: LinearLayout
-    private var accountCount = 0
+    private val accounts = mutableListOf<String>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
-        accountCount = getPreferences(0)
-            .getInt("account_count", 0)
-
+        loadAccounts()
         showAccounts()
     }
 
-    private fun showAccounts() {
+    private fun loadAccounts() {
+        val data = getPreferences(0)
+            .getString("accounts", "[]") ?: "[]"
 
+        val array = JSONArray(data)
+        accounts.clear()
+
+        for (i in 0 until array.length()) {
+            accounts.add(array.getString(i))
+        }
+    }
+
+    private fun saveAccounts() {
+        val array = JSONArray()
+        accounts.forEach { array.put(it) }
+
+        getPreferences(0).edit()
+            .putString("accounts", array.toString())
+            .apply()
+    }
+
+    private fun showAccounts() {
         root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(20, 30, 20, 20)
+            setPadding(24, 30, 24, 20)
         }
 
         val title = TextView(this).apply {
             text = "TikTok Manager Pro"
-            textSize = 25f
-            setPadding(0, 10, 0, 25)
+            textSize = 26f
+            gravity = Gravity.CENTER
+            setPadding(0, 15, 0, 25)
         }
-
         root.addView(title)
 
-        val addButton = Button(this).apply {
-            text = "+ إضافة حساب جديد"
+        val add = Button(this).apply {
+            text = "+ إضافة حساب"
+            setOnClickListener { addAccount() }
+        }
+        root.addView(add)
 
+        val users = Button(this).apply {
+            text = "إدارة مستخدمي أندرويد"
             setOnClickListener {
-                if (accountCount >= 100) {
-                    Toast.makeText(
-                        this@MainActivity,
-                        "وصلت إلى الحد الأقصى",
-                        Toast.LENGTH_SHORT
-                    ).show()
-                } else {
-                    accountCount++
+                startActivity(
+                    Intent(Settings.ACTION_SETTINGS)
+                )
+                Toast.makeText(
+                    this@MainActivity,
+                    "من الإعدادات ابحث عن المستخدمون المتعددون",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+        root.addView(users)
 
-                    getPreferences(0).edit()
-                        .putInt("account_count", accountCount)
-                        .apply()
+        val note = TextView(this).apply {
+            text = "ملاحظة: كل حساب يحتاج إلى ملف مستخدم أندرويد مستقل وتثبيت TikTok وتسجيل الدخول داخله."
+            textSize = 14f
+            setPadding(8, 15, 8, 15)
+        }
+        root.addView(note)
 
+        accounts.forEachIndexed { index, name ->
+            val item = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(8, 8, 8, 8)
+            }
+
+            val label = TextView(this).apply {
+                text = "الحساب ${index + 1}: $name"
+                textSize = 18f
+            }
+            item.addView(label)
+
+            val open = Button(this).apply {
+                text = "فتح TikTok"
+                setOnClickListener { openTikTok() }
+            }
+            item.addView(open)
+
+            val rename = Button(this).apply {
+                text = "تغيير الاسم"
+                setOnClickListener { renameAccount(index) }
+            }
+            item.addView(rename)
+
+            val delete = Button(this).apply {
+                text = "حذف من القائمة"
+                setOnClickListener {
+                    accounts.removeAt(index)
+                    saveAccounts()
                     showAccounts()
                 }
             }
-        }
+            item.addView(delete)
 
-        root.addView(addButton)
-
-        for (i in 1..accountCount) {
-
-            val accountId = i
-
-            val button = Button(this).apply {
-                text = "فتح حساب TikTok $accountId"
-
-                setOnClickListener {
-                    openTikTok(accountId)
-                }
-            }
-
-            root.addView(button)
+            root.addView(item)
         }
 
         setContentView(root)
     }
 
-    private fun openTikTok(accountId: Int) {
+    private fun addAccount() {
+        val input = EditText(this).apply {
+            hint = "اسم الحساب أو المستخدم"
+        }
 
+        AlertDialogBuilder(input) {
+            val name = input.text.toString().trim()
+            if (name.isNotEmpty()) {
+                accounts.add(name)
+                saveAccounts()
+                showAccounts()
+            }
+        }
+    }
+
+    private fun renameAccount(index: Int) {
+        val input = EditText(this).apply {
+            setText(accounts[index])
+        }
+
+        AlertDialogBuilder(input) {
+            val name = input.text.toString().trim()
+            if (name.isNotEmpty()) {
+                accounts[index] = name
+                saveAccounts()
+                showAccounts()
+            }
+        }
+    }
+
+    private fun AlertDialogBuilder(
+        input: EditText,
+        onSave: () -> Unit
+    ) {
+        android.app.AlertDialog.Builder(this)
+            .setTitle("اسم الحساب")
+            .setView(input)
+            .setPositiveButton("حفظ") { _, _ -> onSave() }
+            .setNegativeButton("إلغاء", null)
+            .show()
+    }
+
+    private fun openTikTok() {
         val packages = listOf(
             "com.zhiliaoapp.musically",
             "com.ss.android.ugc.trill"
         )
 
-        try {
+        for (packageName in packages) {
+            val launch = packageManager
+                .getLaunchIntentForPackage(packageName)
 
-            for (packageName in packages) {
-
-                val launchIntent =
-                    packageManager.getLaunchIntentForPackage(packageName)
-
-                if (launchIntent != null) {
-
-                    Toast.makeText(
-                        this,
-                        "فتح تطبيق TikTok للحساب $accountId",
-                        Toast.LENGTH_SHORT
-                    ).show()
-
-                    startActivity(launchIntent)
-                    return
-                }
+            if (launch != null) {
+                startActivity(launch)
+                return
             }
+        }
 
-            val browserIntent = Intent(
+        startActivity(
+            Intent(
                 Intent.ACTION_VIEW,
                 Uri.parse("https://www.tiktok.com/")
             )
-
-            startActivity(browserIntent)
-
-            Toast.makeText(
-                this,
-                "لم يتم العثور على تطبيق TikTok",
-                Toast.LENGTH_LONG
-            ).show()
-
-        } catch (e: Exception) {
-
-            Toast.makeText(
-                this,
-                "حدث خطأ: ${e.message}",
-                Toast.LENGTH_LONG
-            ).show()
-        }
-    }
-
-    override fun onBackPressed() {
-        showAccounts()
+        )
     }
 }

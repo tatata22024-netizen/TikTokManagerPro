@@ -3,22 +3,18 @@ package com.tiktokmanager
 
 import android.app.Activity
 import android.os.Bundle
+import android.content.Intent
+import android.net.Uri
 import android.view.ViewGroup
-import android.webkit.WebView
-import android.webkit.WebViewClient
-import android.webkit.WebResourceRequest
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
-import androidx.webkit.ProfileStore
-import androidx.webkit.WebViewCompat
 
 class MainActivity : Activity() {
 
     private lateinit var root: LinearLayout
     private var accountCount = 0
-    private var currentWebView: WebView? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -30,13 +26,6 @@ class MainActivity : Activity() {
     }
 
     private fun showAccounts() {
-
-        currentWebView?.let {
-            (it.parent as? ViewGroup)?.removeView(it)
-            it.destroy()
-        }
-
-        currentWebView = null
 
         root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -83,7 +72,7 @@ class MainActivity : Activity() {
                 text = "فتح حساب TikTok $accountId"
 
                 setOnClickListener {
-                    openAccount(accountId)
+                    openTikTok(accountId)
                 }
             }
 
@@ -93,88 +82,45 @@ class MainActivity : Activity() {
         setContentView(root)
     }
 
-    private fun openAccount(id: Int) {
+    private fun openTikTok(accountId: Int) {
+
+        val packages = listOf(
+            "com.zhiliaoapp.musically",
+            "com.ss.android.ugc.trill"
+        )
 
         try {
 
-            currentWebView?.let {
-                (it.parent as? ViewGroup)?.removeView(it)
-                it.destroy()
+            for (packageName in packages) {
+
+                val launchIntent =
+                    packageManager.getLaunchIntentForPackage(packageName)
+
+                if (launchIntent != null) {
+
+                    Toast.makeText(
+                        this,
+                        "فتح تطبيق TikTok للحساب $accountId",
+                        Toast.LENGTH_SHORT
+                    ).show()
+
+                    startActivity(launchIntent)
+                    return
+                }
             }
 
-            val profileName = "tiktok_account_$id"
-
-            ProfileStore.getInstance()
-                .getOrCreateProfile(profileName)
-
-            val webView = WebView(this)
-
-            WebViewCompat.setProfile(
-                webView,
-                profileName
+            val browserIntent = Intent(
+                Intent.ACTION_VIEW,
+                Uri.parse("https://www.tiktok.com/")
             )
 
-            webView.settings.apply {
-                javaScriptEnabled = true
-                domStorageEnabled = true
-                loadsImagesAutomatically = true
-                javaScriptCanOpenWindowsAutomatically = true
-            }
+            startActivity(browserIntent)
 
-            webView.webViewClient = object : WebViewClient() {
-
-                override fun shouldOverrideUrlLoading(
-                    view: WebView,
-                    request: WebResourceRequest
-                ): Boolean {
-
-                    val url = request.url
-
-                    return when (url.scheme?.lowercase()) {
-                        "http", "https" -> false
-                        else -> true
-                    }
-                }
-
-                @Suppress("DEPRECATION")
-                override fun shouldOverrideUrlLoading(
-                    view: WebView,
-                    url: String
-                ): Boolean {
-
-                    val scheme = android.net.Uri
-                        .parse(url).scheme?.lowercase()
-
-                    return when (scheme) {
-                        "http", "https" -> false
-                        else -> true
-                    }
-                }
-            }
-
-            val backButton = Button(this).apply {
-                text = "العودة إلى الحسابات"
-
-                setOnClickListener {
-                    showAccounts()
-                }
-            }
-
-            root.removeAllViews()
-            root.addView(backButton)
-
-            root.addView(
-                webView,
-                LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    0,
-                    1f
-                )
-            )
-
-            currentWebView = webView
-
-            webView.loadUrl("https://www.tiktok.com/")
+            Toast.makeText(
+                this,
+                "لم يتم العثور على تطبيق TikTok",
+                Toast.LENGTH_LONG
+            ).show()
 
         } catch (e: Exception) {
 
@@ -187,19 +133,6 @@ class MainActivity : Activity() {
     }
 
     override fun onBackPressed() {
-
-        val webView = currentWebView
-
-        if (webView != null && webView.canGoBack()) {
-            webView.goBack()
-        } else {
-            showAccounts()
-        }
-    }
-
-    override fun onDestroy() {
-        currentWebView?.destroy()
-        currentWebView = null
-        super.onDestroy()
+        showAccounts()
     }
 }

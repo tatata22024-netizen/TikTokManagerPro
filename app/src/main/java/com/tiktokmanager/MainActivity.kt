@@ -95,7 +95,7 @@ class MainActivity : Activity() {
 
             val webView = WebView(this)
 
-            WebViewCompat.setProfile(webView, profile)
+            WebViewCompat.setProfile(webView, profileName)
 
             webView.settings.javaScriptEnabled = true
             webView.settings.domStorageEnabled = true
